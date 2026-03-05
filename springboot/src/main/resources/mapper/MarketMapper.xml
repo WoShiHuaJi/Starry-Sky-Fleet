@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.mapper.MarketMapper">
+    <select id="selectAll" resultType="com.example.entity.Market">
+        select * from `market`
+        <where>
+            <if test="name != null and name != '' ">and name like concat('%',#{name},'%')</if>
+        </where>
+        order by id
+    </select>
+
+    <insert id="insert">
+        insert into `market` (img,name,price,num)
+        values (#{img},#{name},#{price},#{num})
+    </insert>
+
+    <update id="updateById">
+        update `market` set img = #{img},name = #{name},price = #{price},num = #{num}
+        where id = #{id}
+    </update>
+</mapper>

@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.mapper.EVEMarketMapper">
+
+    <resultMap id="MarketOrderResultMap" type="com.example.entity.EVEMarketOrder">
+        <id column="order_id" property="orderId"/>
+        <result column="type_id" property="typeId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="system_id" property="systemId"/>
+        <result column="price" property="price"/>
+        <result column="volume_remain" property="volumeRemain"/>
+        <result column="volume_total" property="volumeTotal"/>
+        <result column="min_volume" property="minVolume"/>
+        <result column="is_buy_order" property="isBuyOrder"/>
+        <result column="issued" property="issued"/>
+        <result column="duration" property="duration"/>
+        <result column="order_range" property="orderRange"/>
+        <result column="type_name" property="typeName"/>
+        <result column="volume" property="volume"/>
+    </resultMap>
+
+
+
+    <!-- 查询卖单 -->
+    <select id="selectSellOrdersByTypeId" resultMap="MarketOrderResultMap">
+        SELECT
+            mo.order_id, mo.type_id, mo.location_id, mo.system_id,
+            mo.price, mo.volume_remain, mo.volume_total, mo.min_volume,
+            mo.is_buy_order, mo.issued, mo.duration, mo.order_range,
+            it.type_name, it.volume
+        FROM market_orders mo
+                 LEFT JOIN inv_types it ON mo.type_id = it.type_id
+        WHERE mo.type_id = #{typeId}
+          AND mo.system_id = #{systemId}
+          AND mo.is_buy_order = 0
+          AND mo.volume_remain > 0
+        ORDER BY mo.price ASC
+    </select>
+
+    <!-- 查询买单 -->
+    <select id="selectBuyOrdersByTypeId" resultMap="MarketOrderResultMap">
+        SELECT
+            mo.order_id, mo.type_id, mo.location_id, mo.system_id,
+            mo.price, mo.volume_remain, mo.volume_total, mo.min_volume,
+            mo.is_buy_order, mo.issued, mo.duration, mo.order_range,
+            it.type_name, it.volume
+        FROM market_orders mo
+                 LEFT JOIN inv_types it ON mo.type_id = it.type_id
+        WHERE mo.type_id = #{typeId}
+          AND mo.system_id = #{systemId}
+          AND mo.is_buy_order = 1
+          AND mo.volume_remain > 0
+        ORDER BY mo.price DESC
+    </select>
+
+    <!-- 获取最高买价 -->
+    <select id="selectMaxBuyPrice" resultType="java.math.BigDecimal">
+        SELECT MAX(price)
+        FROM market_orders
+        WHERE type_id = #{typeId}
+          AND system_id = #{systemId}
+          AND is_buy_order = 1
+          AND volume_remain > 0
+    </select>
+
+    <!-- 获取最低卖价 -->
+    <select id="selectMinSellPrice" resultType="java.math.BigDecimal">
+        SELECT MIN(price)
+        FROM market_orders
+        WHERE type_id = #{typeId}
+          AND system_id = #{systemId}
+          AND is_buy_order = 0
+          AND volume_remain > 0
+    </select>
+
+    <!-- 获取买单统计 - 返回Map -->
+    <select id="selectBuyOrderSummary" resultType="java.util.HashMap">
+        SELECT
+            COUNT(*) as buyOrderCount,
+            COALESCE(SUM(volume_remain), 0) as buyVolumeTotal,
+            MAX(price) as maxBuyPrice
+        FROM market_orders
+        WHERE type_id = #{typeId}
+          AND system_id = #{systemId}
+          AND is_buy_order = 1
+          AND volume_remain > 0
+    </select>
+
+    <!-- 获取卖单统计 - 返回Map -->
+    <select id="selectSellOrderSummary" resultType="java.util.HashMap">
+        SELECT
+            COUNT(*) as sellOrderCount,
+            COALESCE(SUM(volume_remain), 0) as sellVolumeTotal,
+            MIN(price) as minSellPrice
+        FROM market_orders
+        WHERE type_id = #{typeId}
+          AND system_id = #{systemId}
+          AND is_buy_order = 0
+          AND volume_remain > 0
+    </select>
+
+    <!-- 根据名称搜索物品 -->
+    <select id="searchTypesByName" resultMap="MarketOrderResultMap">
+        SELECT DISTINCT
+            mo.type_id,
+            it.type_name,
+            it.volume
+        FROM market_orders mo
+                 LEFT JOIN inv_types it ON mo.type_id = it.type_id
+        WHERE it.type_name LIKE CONCAT('%', #{typeName}, '%')
+          AND mo.system_id = 30000142
+            LIMIT 20
+    </select>
+
+    <!-- 删除指定物品的所有订单 -->
+    <delete id="deleteOrdersByTypeId">
+        DELETE FROM market_orders WHERE type_id = #{typeId}
+    </delete>
+
+    <!-- 插入单条订单 -->
+    <insert id="insertOrder">
+        INSERT INTO market_orders (
+            order_id, type_id, location_id, system_id, price,
+            volume_remain, volume_total, min_volume, is_buy_order,
+            issued, duration, order_range
+        ) VALUES (
+                     #{orderId}, #{typeId}, #{locationId}, #{systemId}, #{price},
+                     #{volumeRemain}, #{volumeTotal}, #{minVolume}, #{isBuyOrder},
+                     #{issued}, #{duration}, #{orderRange}
+                 )
+    </insert>
+
+    <!-- 通过名称查询物品ID（模糊匹配） -->
+    <select id="selectTypeIdByName" resultType="java.lang.Long">
+        SELECT type_id FROM inv_types
+        WHERE type_name LIKE CONCAT('%', #{typeName}, '%')
+            LIMIT 1
+    </select>
+
+    <!-- 插入或更新物品信息 -->
+    <insert id="insertOrUpdateInvType">
+        INSERT INTO inv_types (type_id, type_name, volume, group_id, market_group_id)
+        VALUES (#{typeId}, #{typeName}, #{volume}, 18, 18)
+            ON DUPLICATE KEY UPDATE
+                                 type_name = #{typeName},
+                                 volume = #{volume}
+    </insert>
+</mapper>
